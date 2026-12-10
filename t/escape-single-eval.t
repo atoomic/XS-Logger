@@ -45,7 +45,7 @@ foreach my $n ( 64, 8_000_000 ) {
 {
     my $logfile = $tmp->dirname . '/dollar0.log';
     my ( $status, $out ) = run_child( q{use strict; use warnings; use XS::Logger;
-        package Name { my $n = 0; sub TIESCALAR { bless {}, shift } sub FETCH { $n++ % 3 == 1 ? ("L" x 4000) : "s" } sub STORE {} }
+        { package Name; my $n = 0; sub TIESCALAR { bless {}, shift } sub FETCH { $n++ % 3 == 1 ? ("L" x 4000) : "s" } sub STORE {} }
         package main;
         my $log = XS::Logger->new({ path => $ARGV[0], quiet => 1, color => 0 });
         tie $0, 'Name';

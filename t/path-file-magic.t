@@ -15,7 +15,7 @@ use lib "$FindBin::Bin/lib";
 
 use Test::XSLogger qw{:all};
 
-package Path {
+{ package Path;
     sub TIESCALAR { my ( $class, $path ) = @_; return bless [ $path, undef ], $class }
     sub FETCH     { my $self = shift; $self->[1]->() if $self->[1]; return $self->[0] }
     sub STORE     { }

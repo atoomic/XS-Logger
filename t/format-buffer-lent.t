@@ -20,8 +20,8 @@ my $logfile = $tmp->dirname . '/pattern.log';
 my ( $status, $out ) = run_perl( q{use strict; use warnings; use XS::Logger;
     use constant PAT => "%s" . ("." x 200) . "%s";
     our ($cref, $k); BEGIN { $cref = \&PAT; $k = \(&$cref()); }
-    package Fmt { use overload '""' => $cref, fallback => 1; }
-    package Arg { use overload '""' => sub { Internals::SvREADONLY(${$main::k}, 0); ${$main::k} = "Q" x 50000; "a" }, fallback => 1; }
+    { package Fmt; use overload '""' => $cref, fallback => 1; }
+    { package Arg; use overload '""' => sub { Internals::SvREADONLY(${$main::k}, 0); ${$main::k} = "Q" x 50000; "a" }, fallback => 1; }
     package main;
     my $log = XS::Logger->new({ path => $ARGV[0], quiet => 1, color => 0 });
     $log->info(bless({}, 'Fmt'), bless({}, 'Arg'), "b"); print "OK\n";}, $logfile );

@@ -24,7 +24,7 @@ sub log_in_child {
     my $logfile = $tmp->dirname() . '/child-' . ++$n . '.log';
     my $script  = qq{use strict; use warnings; use XS::Logger;
         \$XS::Logger::PATH_FILE = \$ARGV[0];
-        package My::Err { use overload '""' => sub { "my error" }, fallback => 1 }
+        { package My::Err; use overload '""' => sub { "my error" }, fallback => 1 }
         package main;
         $code; 1;};
     system( $^X, ( map { "-I$_" } @INC ), '-e', $script, $logfile );

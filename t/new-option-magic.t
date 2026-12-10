@@ -14,7 +14,7 @@ use Test::XSLogger qw{:all};
 # a tied option value whose FETCH drops the caller's options hash: run in a child, a crash fails one test
 my ( $status, $out ) = run_perl( q{use strict; use warnings; use XS::Logger;
     our ($h, $arm);
-    package Opt { sub TIESCALAR { bless [ $_[1] ] } sub FETCH { undef $main::h if $main::arm; $_[0][0] } sub STORE {} }
+    { package Opt; sub TIESCALAR { bless [ $_[1] ] } sub FETCH { undef $main::h if $main::arm; $_[0][0] } sub STORE {} }
     package main;
     $h = { color => 0, level => 3, quiet => 1, path => '/dev/null' };
     tie $h->{color}, 'Opt', 0;

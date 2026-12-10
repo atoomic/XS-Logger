@@ -20,9 +20,9 @@ my $tmp = File::Temp->newdir( 'DIR' => '/tmp', 'TEMPLATE' => 'xslogger-test.XXXX
 my $prelude = q{use strict; use warnings; use XS::Logger;
     use constant TEXT => "lent" . ("." x 200);
     our ($cref, $k); BEGIN { $cref = \&TEXT; $k = \(&$cref()); }
-    package Lent { use overload '""' => $cref, fallback => 1; }
-    package Path { sub TIESCALAR { bless [ $_[1] ], $_[0] } sub FETCH { Internals::SvREADONLY(${$main::k}, 0); ${$main::k} = "Q" x 50000; $_[0][0] } }
-    package Name { sub TIESCALAR { bless {}, shift } sub FETCH { bless {}, 'Lent' } sub STORE {} }
+    { package Lent; use overload '""' => $cref, fallback => 1; }
+    { package Path; sub TIESCALAR { bless [ $_[1] ], $_[0] } sub FETCH { Internals::SvREADONLY(${$main::k}, 0); ${$main::k} = "Q" x 50000; $_[0][0] } }
+    { package Name; sub TIESCALAR { bless {}, shift } sub FETCH { bless {}, 'Lent' } sub STORE {} }
     package main;
     tie $XS::Logger::PATH_FILE, 'Path', $ARGV[0];};
 

@@ -15,7 +15,7 @@ use lib "$FindBin::Bin/lib";
 
 use Test::XSLogger qw{:all};
 
-package Counted {
+{ package Counted;
     our $fetches = 0;
     sub TIESCALAR { my ( $class, $v ) = @_; return bless \$v, $class }
     sub FETCH     { ++$fetches; return ${ $_[0] } }
@@ -44,7 +44,7 @@ foreach my $case (@cases) {
 {
     my ( $status, $out ) = run_perl( q{use strict; use warnings; use XS::Logger;
         our @a = ("later" x 10);
-        package Ov { use overload '""' => sub { @main::a = (); "x" } }
+        { package Ov; use overload '""' => sub { @main::a = (); "x" } }
         package main;
         my $log = XS::Logger->new({ path => $ARGV[0], quiet => 1, color => 0 });
         $log->info("%s %s", bless({}, 'Ov'), $main::a[0]);

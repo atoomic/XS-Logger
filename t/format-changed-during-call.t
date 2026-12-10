@@ -27,7 +27,7 @@ foreach my $case (@cases) {
     my $logfile = $tmp->dirname . '/format-' . ++$n . '.log';
     my ( $status, $out ) = run_perl( qq{use strict; use warnings; use XS::Logger;
         $init;
-        package Ov { use overload '""' => sub { $action; "x" } }
+        { package Ov; use overload '""' => sub { $action; "x" } }
         package main;
         my \$log = XS::Logger->new({ path => \$ARGV[0], quiet => 1, color => 0 });
         \$log->info(\$main::f, bless({}, 'Ov'), "y");

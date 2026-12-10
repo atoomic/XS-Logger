@@ -8,7 +8,7 @@ use Test2::Plugin::NoWarnings;
 
 use XS::Logger;
 
-package Val {
+{ package Val;
     sub TIESCALAR { my ( $class, $v, $kill ) = @_; return bless [ $v, $kill ], $class }
     sub FETCH     { my $self = shift; $self->[1]->() if $self->[1]; return $self->[0] }
     sub STORE     { }

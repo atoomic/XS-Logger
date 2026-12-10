@@ -57,7 +57,7 @@ v=7 w=9
 {
     my $logfile = $tmp->dirname . '/writable.log';
     my ( $status, $out ) = run_perl( q{use strict; use warnings; no warnings; use XS::Logger;
-        package Ov { use overload '""' => sub { Internals::SvREADONLY($_[0], 0); $main::cp = \$_[0]; "obj" }, fallback => 1; }
+        { package Ov; use overload '""' => sub { Internals::SvREADONLY($_[0], 0); $main::cp = \$_[0]; "obj" }, fallback => 1; }
         package main;
         $XS::Logger::PATH_FILE = $ARGV[0];
         eval { XS::Logger::info('%1$s %l-%1$n', bless({}, 'Ov')); 1 } and print "logged\n";

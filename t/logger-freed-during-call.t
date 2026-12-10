@@ -26,7 +26,7 @@ foreach my $case (@cases) {
     my $logfile = $tmp->dirname . "/self-free-$name.log";
     my ( $status, $out ) = run_perl( qq{use strict; use warnings; use XS::Logger;
         our \$log = XS::Logger->new({ path => \$ARGV[0], quiet => 1, color => 0 });
-        package Ov { use overload '""' => sub { $action; "x" } }
+        { package Ov; use overload '""' => sub { $action; "x" } }
         package main;
         eval { \$main::log->info("%s", bless({}, 'Ov')); 1 } or print "croaked: \$@";
         print "OK\\n";}, $logfile );
