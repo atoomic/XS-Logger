@@ -300,8 +300,11 @@ CODE:
             level = LOG_DISABLE;
      }
 
+     if ( items ) /* get magic once here: the argument loop below skips ST(0) */
+        SvGETMAGIC( ST(0) );
+
      /* a method call only when the first argument is an XS::Logger object */
-     if ( items && sv_isobject(ST(0)) && sv_derived_from(ST(0), "XS::Logger") ) {
+     if ( items && SvROK(ST(0)) && SvOBJECT(SvRV(ST(0))) && sv_derived_from(ST(0), "XS::Logger") ) {
         self = ST(0);
         args_start_at = 1;
         mylogger = xlog_self(aTHX_ self);
@@ -319,12 +322,21 @@ CODE:
 
         if ( items > args_start_at ) {
             IV i;
-            SV *fmtsv = ST(args_start_at);
+            SV *copies[11]; /* the format and up to 10 arguments */
+            SV *fmtsv;
 
+            /* read each argument once (get magic included) into a private mortal copy:
+               formatting then neither calls FETCH again nor sees an argument freed */
             for ( i = args_start_at ; i < items ; ++i ) {
-                if ( !SvOK(ST(i)) )
+                SV *arg = ST(i);
+
+                if ( i ) SvGETMAGIC(arg);
+                if ( !SvOK(arg) )
                     croak( "Invalid element item %i - not an SV.", (int) i );
+                copies[i - args_start_at] = sv_newmortal();
+                sv_setsv_flags( copies[i - args_start_at], arg, SV_NOSTEAL );
             }
+            fmtsv = copies[0];
             if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
                 croak("First argument must be a string.");
 
@@ -332,16 +344,14 @@ CODE:
                 msg = SvPV_const( fmtsv, len );
             } else { /* a format plus arguments: Perl's sprintf over the SVs */
                 STRLEN patlen;
-                /* format from a private copy: an argument's overload can change or free the original */
-                SV *fmtcopy = sv_mortalcopy( fmtsv );
-                const char *pat = SvPV_const( fmtcopy, patlen );
+                const char *pat = SvPV_const( fmtsv, patlen );
                 SV *out = sv_2mortal( newSVpvs("") );
 
                 if ( xlog_format_has_n( pat, patlen ) )
                     croak("Invalid log format: %%n is not supported");
 
-                if ( DO_UTF8(fmtcopy) ) SvUTF8_on(out);
-                sv_vcatpvfn( out, pat, patlen, NULL, &ST(args_start_at + 1), items - args_start_at - 1, NULL );
+                if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
+                sv_vcatpvfn( out, pat, patlen, NULL, &copies[1], items - args_start_at - 1, NULL );
                 msg = SvPV_const( out, len );
             }
         }
