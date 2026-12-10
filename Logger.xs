@@ -175,7 +175,7 @@ xlog_format_has_n(const char *pat, STRLEN len) {
 
     while ( (p = (const char *) memchr(p, '%', end - p)) ) {
         /* skip index, flags, vector flag, width, precision and size */
-        for ( ++p; p < end && *p && strchr("0123456789$-+ #*.vhlqLVjzt", *p); ++p ) ;
+        for ( ++p; p < end && *p && strchr("0123456789$-+ #*.vhlqLVjztIQ", *p); ++p ) ;
         if ( p == end ) break;
         if ( *p++ == 'n' ) return true;
     }

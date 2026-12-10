@@ -15,7 +15,7 @@ use Test::XSLogger qw{:all};
 
 my $tmp = File::Temp->newdir( 'DIR' => '/tmp', 'TEMPLATE' => 'xslogger-test.XXXXX' );
 
-my @formats = ( 'a %n b', 'a %2$n b', 'a %-5ln b', 'a %vn', 'a \0 %n' );    # \0 becomes a NUL byte in the child
+my @formats = ( 'a %n b', 'a %2$n b', 'a %-5ln b', 'a %vn', 'a \0 %n', 'a %In', 'a %I64n', 'a %Qn', 'a %2$I32n' );    # \0 becomes a NUL byte in the child
 
 my $n = 0;
 foreach my $fmt (@formats) {
