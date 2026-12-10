@@ -108,6 +108,28 @@ xlog_format_has_n(const char *pat, STRLEN len) {
     return false;
 }
 
+/* the message as one log line: \n and \r escaped, other control bytes but \t as \xNN;
+   one trailing \n is dropped, the logger writes its own */
+static SV *
+xlog_escape(pTHX_ const char *msg, STRLEN len) {
+    SV *out = sv_2mortal( newSVpvs("") );
+    STRLEN i, start = 0;
+
+    if ( len && msg[len - 1] == '\n' ) --len;
+    for ( i = 0; i < len; ++i ) {
+        unsigned char c = (unsigned char) msg[i];
+
+        if ( c == '\t' || ( c >= 0x20 && c != 0x7f ) ) continue;
+        sv_catpvn( out, msg + start, i - start );
+        if ( c == '\n' )      sv_catpvs( out, "\\n" );
+        else if ( c == '\r' ) sv_catpvs( out, "\\r" );
+        else                  sv_catpvf( out, "\\x%02x", (unsigned int) c );
+        start = i + 1;
+    }
+    sv_catpvn( out, msg + start, len - start );
+    return out;
+}
+
 /* c internal functions */
 void
 do_log(MyLogger *mylogger, logLevel level, const char *source, const char *msg, STRLEN len) {
@@ -189,9 +211,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *source, const char *msg, 
         /* the message is already formatted: write its bytes as they are */
         if ( len )
             M_FWRITE( msg, len, fhandle )
-        // only add "\n" if missing from msg
-        if ( !len || msg[len-1] != '\n')
-            M_FPUTS( "\n", fhandle );
+        M_FPUTS( "\n", fhandle ); /* the message holds no newline: it is escaped */
         fflush(fhandle); /* write the whole line out while the lock is held */
     }
 
@@ -380,8 +400,10 @@ CODE:
      }
 
      /* $0 is read before the file is opened and locked: it can be any value */
-     if ( dolog )
+     if ( dolog ) {
         source = SvPV_nolen( sv_mortalcopy( get_sv("0", GV_ADD) ) );
+        msg = SvPV_const( xlog_escape(aTHX_ msg, len), len ); /* caller text cannot forge log lines */
+     }
 
      if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
         mylogger = xlog_logger(aTHX_ obj);

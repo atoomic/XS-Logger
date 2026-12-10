@@ -11,6 +11,7 @@
 * the log file is opened without following a symlink, created with mode 0640
 * a log file path holding a NUL byte croaks
 * a log line is flushed before the file lock is released
+* control characters in a message are escaped (\n, \r, \xNN): one call writes one line
 * new() no longer leaks memory when an option is invalid
 
 0.005     2018-05-21 16:55:35-06:00 America/Denver
