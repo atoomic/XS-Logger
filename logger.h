@@ -29,12 +29,6 @@ typedef enum {
 	    LOG_DISABLE  /* 5 - disable all log events - should be preserved in last position */
 } logLevel;
 
-typedef union {
-        int ival;
-        double fval;
-        char *sval;
-} MultiValue;
-
 typedef struct {
 	bool use_color;
 	bool quiet; /* do not display messages on stderr when quiet mode enabled */
