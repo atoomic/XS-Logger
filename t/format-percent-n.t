@@ -35,6 +35,24 @@ foreach my $fmt (@formats) {
     ok !-e $logfile, "'$fmt': nothing logged";
 }
 
+# conversions spelled so the format scan misses them still croak: the argument copies are read-only
+foreach my $fmt ( '%n', '%1$n', '%*n', '%hn', '%ln', '%vn', 'z%z %n', '%1+%n', '%3v%n', '%l$3%nd' ) {
+    my $logfile = $tmp->dirname . '/n-' . ++$n . '.log';
+    my ( $status, $out ) = run_perl( q{use strict; use warnings; no warnings 'printf'; use XS::Logger;
+        my $log = XS::Logger->new({ path => $ARGV[0], quiet => 1, color => 0 });
+        my ($v, $w) = (7, 9);
+        eval { $log->info($ARGV[1], $v, $w); 1 } and print "logged
+";
+        print "err=$@v=$v w=$w
+";}, $logfile, $fmt );
+    is $status, 0, "'$fmt' with arguments: child exits cleanly" or diag $out;
+    like $out, qr{\Aerr=(?:Invalid log format: %n is not supported|Modification of a read-only value attempted) at .*
+v=7 w=9
+\z},
+        "'$fmt' with arguments: croaks, arguments untouched";
+    ok !-e $logfile, "'$fmt' with arguments: nothing logged";
+}
+
 {
     my $logfile = $tmp->dirname . '/ok.log';
     my ( $status, $out ) = run_perl( q{use strict; use warnings; use XS::Logger;

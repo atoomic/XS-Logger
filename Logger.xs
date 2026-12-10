@@ -410,6 +410,7 @@ CODE:
                     croak( "Invalid element item %i - not an SV.", (int) i );
                 copies[i - args_start_at] = sv_newmortal();
                 sv_setsv_flags( copies[i - args_start_at], arg, SV_NOSTEAL );
+                SvREADONLY_on( copies[i - args_start_at] ); /* a %n the scan misses croaks in sv_vcatpvfn */
             }
             fmtsv = copies[0];
             if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
