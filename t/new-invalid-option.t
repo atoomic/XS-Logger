@@ -23,7 +23,9 @@ foreach my $case (@bad) {
 }
 
 sub rss_kb {
-    my ($rss) = `ps -o rss= -p $$` =~ /([0-9]+)/;
+    my $out = `ps -o rss= -p $$ 2>/dev/null`;
+    return unless defined $out;
+    my ($rss) = $out =~ /([0-9]+)/;
     return $rss;
 }
 
