@@ -8,6 +8,7 @@
 * tied and magical arguments are read once
 * logger objects cannot be serialised or cloned (Storable, threads)
 * a method called on anything new() did not build croaks
+* a logger and its file handle are freed with the object, also when it was reblessed
 * the log file is opened without following a symlink, created with mode 0640
 * a log file path holding a NUL byte croaks
 * a log line is flushed before the file lock is released

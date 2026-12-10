@@ -28,8 +28,36 @@ xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
 #  define croak_sv(sv) ( sv_setsv(ERRSV, sv), croak(NULL) )
 #endif
 
+/* close and free the logger held by the magic; a second call is a no-op */
+static void
+xlog_free_logger(MAGIC *mg) {
+    MyLogger *mylogger = (MyLogger *) mg->mg_ptr;
+
+    if ( !mylogger ) return;
+    if ( mylogger->fhandle )
+        fclose( mylogger->fhandle );
+    Safefree( mylogger );
+    mg->mg_ptr = NULL;
+}
+
+/* the referent is being freed: its logger goes with it, whatever its class */
+static int
+xlog_mg_free(pTHX_ SV *sv, MAGIC *mg) {
+    PERL_UNUSED_ARG(sv);
+    xlog_free_logger(mg);
+    return 0;
+}
+
+/* local() on the referent: the temporary value gets no logger (MGf_LOCAL) */
+static int
+xlog_mg_local(pTHX_ SV *nsv, MAGIC *mg) {
+    PERL_UNUSED_ARG(nsv);
+    PERL_UNUSED_ARG(mg);
+    return 0;
+}
+
 /* identifies the magic that carries a MyLogger* on the object's referent */
-static MGVTBL xlog_vtbl = { 0 };
+static MGVTBL xlog_vtbl = { NULL, NULL, NULL, NULL, xlog_mg_free, NULL, NULL, xlog_mg_local };
 
 /* the logger magic on a referent, or NULL: a type below SVt_PVMG has no magic slot to read */
 static MAGIC *
@@ -289,7 +317,7 @@ CODE:
 
     /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
     obj = newSV(0);
-    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 );
+    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 )->mg_flags |= MGf_LOCAL;
     RETVAL = sv_bless( newRV_noinc(obj), gv_stashpv(class, GV_ADD) );
 }
 OUTPUT:
@@ -506,14 +534,8 @@ CODE:
 {
     /* free the logger once: a second DESTROY or a forged object is a no-op */
     mg = xlog_find_magic(aTHX_ self);
-    if ( mg && mg->mg_ptr ) {
-        MyLogger *mylogger = (MyLogger *) mg->mg_ptr;
-
-        if ( mylogger->fhandle )
-            fclose( mylogger->fhandle );
-        Safefree( mylogger );
-        mg->mg_ptr = NULL;
-    }
+    if ( mg )
+        xlog_free_logger( mg );
 }
 
 BOOT:
