@@ -24,6 +24,10 @@ xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
 #  define mg_findext(sv, type, vtbl) xlog_mg_findext(sv, type, vtbl)
 #endif
 
+#ifndef SVfARG /* perl 5.10.0 */
+#  define SVfARG(p) ((void *)(p))
+#endif
+
 #ifndef croak_sv /* perl < 5.14 */
 #  define croak_sv(sv) ( sv_setsv(ERRSV, sv), croak(NULL) )
 #endif
