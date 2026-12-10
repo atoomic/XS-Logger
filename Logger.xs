@@ -24,6 +24,10 @@ xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
 #  define mg_findext(sv, type, vtbl) xlog_mg_findext(sv, type, vtbl)
 #endif
 
+#ifndef croak_sv /* perl < 5.14 */
+#  define croak_sv(sv) ( sv_setsv(ERRSV, sv), croak(NULL) )
+#endif
+
 /* identifies the magic that carries a MyLogger* on the object's referent */
 static MGVTBL xlog_vtbl = { 0 };
 
@@ -273,6 +277,7 @@ CODE:
      bool should_die = false;
      const char *msg = EMPTY_STR;
      STRLEN len = 0;
+     SV *msgsv = &PL_sv_no; /* the message as an SV, for the die/fatal croak */
 
      switch (ix) {
          case 1: /* info */
@@ -341,6 +346,7 @@ CODE:
                 croak("First argument must be a string.");
 
             if ( items == args_start_at + 1 ) { /* a single argument is the message itself */
+                msgsv = fmtsv;
                 msg = SvPV_const( fmtsv, len );
             } else { /* a format plus arguments: Perl's sprintf over the SVs */
                 STRLEN patlen;
@@ -352,6 +358,7 @@ CODE:
 
                 if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
                 sv_vcatpvfn( out, pat, patlen, NULL, &copies[1], items - args_start_at - 1, NULL );
+                msgsv = out;
                 msg = SvPV_const( out, len );
             }
         }
@@ -364,10 +371,9 @@ CODE:
         do_log( mylogger, level, msg, len );
 
      if ( should_die ) /* maybe fatal needs to exit */ {
-        /* exit level [panic] [pid=6904] (This is a message) */
-        croak( "exit level [%s] [pid=%d] (%s)\n", LOG_LEVEL_NAMES_lc[level], getpid(),
-            msg
-        );
+        /* exit level [panic] [pid=6904] (This is a message): an SV keeps NUL bytes and UTF-8 */
+        croak_sv( sv_2mortal( newSVpvf( "exit level [%s] [pid=%d] (%" SVf ")\n",
+            LOG_LEVEL_NAMES_lc[level], (int) getpid(), SVfARG(msgsv) ) ) );
      }
 
      /* no need to return anything there */
