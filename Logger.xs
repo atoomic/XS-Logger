@@ -318,10 +318,12 @@ CODE:
                 msg = SvPV_const( fmtsv, len );
             } else { /* a format plus arguments: Perl's sprintf over the SVs */
                 STRLEN patlen;
-                const char *pat = SvPV_const( fmtsv, patlen );
+                /* format from a private copy: an argument's overload can change or free the original */
+                SV *fmtcopy = sv_mortalcopy( fmtsv );
+                const char *pat = SvPV_const( fmtcopy, patlen );
                 SV *out = sv_2mortal( newSVpvs("") );
 
-                if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
+                if ( DO_UTF8(fmtcopy) ) SvUTF8_on(out);
                 sv_vcatpvfn( out, pat, patlen, NULL, &ST(args_start_at + 1), items - args_start_at - 1, NULL );
                 msg = SvPV_const( out, len );
             }
