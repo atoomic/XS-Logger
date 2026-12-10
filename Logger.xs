@@ -206,7 +206,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
         // only add "\n" if missing from msg
         if ( !len || msg[len-1] != '\n')
             M_FPUTS( "\n", fhandle );
-        if (has_logger_object) fflush(fhandle); /* otherwise we are going to close the ffhandle just after */
+        fflush(fhandle); /* write the whole line out while the lock is held */
     }
 
     RELEASE_LOCK(fhandle); /* only release if acquired before */
