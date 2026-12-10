@@ -5,7 +5,7 @@
 * a format with arguments is expanded with Perl's sprintf rules
 * a format holding a %n conversion croaks
 * die, panic and fatal keep NUL bytes and UTF-8 text in their croak message
-* tied and magical arguments are read once
+* tied and magical arguments, new() options and setter values are read once
 * logger objects cannot be serialised or cloned (Storable, threads)
 * a method called on anything new() did not build croaks
 * a logger and its file handle are freed with the object, also when it was reblessed

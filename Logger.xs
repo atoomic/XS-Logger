@@ -110,6 +110,18 @@ xlog_fetch_path_file(pTHX) {
     if ( sv ) SvGETMAGIC(sv);
 }
 
+/* an option value held for the call and fetched once: a FETCH cannot free it or the hash */
+static SV *
+xlog_option(pTHX_ HV *opts, const char *key, I32 klen) {
+    SV **svp = hv_fetch( opts, key, klen, FALSE );
+    SV *val;
+
+    if ( !svp ) return NULL;
+    val = sv_2mortal( SvREFCNT_inc_simple_NN(*svp) );
+    SvGETMAGIC(val);
+    return val;
+}
+
 char*
 get_default_file_path() {
     char *path;
@@ -301,7 +313,6 @@ PREINIT:
         MyLogger* mylogger;
         MyLogger      opt; /* the options, checked before anything is allocated */
         HV*           opts = NULL;
-        SV **svp;
         SV *obj;
 CODE:
 {
@@ -317,24 +328,27 @@ CODE:
     /* default (non zero) values */
     opt.use_color = true; /* maybe use a GV from the stash to set the default value */
     if ( opts ) {
-        if ( (svp = hv_fetchs(opts, "color", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid color option value: should be a boolean 1/0");
-            opt.use_color = (bool) SvIV(*svp);
+        SV *val;
+
+        sv_2mortal( SvREFCNT_inc_simple_NN( (SV *) opts ) ); /* a FETCH can drop the caller's hash */
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("color"))) ) {
+            if (!SvIOK(val)) croak("invalid color option value: should be a boolean 1/0");
+            opt.use_color = (bool) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "level", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid log level: should be one integer");
-            opt.level = (logLevel) SvIV(*svp);
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("level"))) ) {
+            if (!SvIOK(val)) croak("invalid log level: should be one integer");
+            opt.level = (logLevel) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "quiet", FALSE)) ) {
-            if (!SvIOK(*svp)) croak("invalid quiet value: should be one integer 0 or 1");
-            opt.quiet = (logLevel) SvIV(*svp);
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("quiet"))) ) {
+            if (!SvIOK(val)) croak("invalid quiet value: should be one integer 0 or 1");
+            opt.quiet = (logLevel) SvIV_nomg(val);
         }
-        if ( (svp = hv_fetchs(opts, "logfile", FALSE)) || (svp = hv_fetchs(opts, "path", FALSE)) ) {
+        if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("logfile"))) || (val = xlog_option(aTHX_ opts, STR_WITH_LEN("path"))) ) {
             STRLEN len;
             char *src;
 
-            if (!SvPOK(*svp)) croak("invalid logfile path: must be a string");
-            src = SvPV(*svp, len);
+            if (!SvPOK(val)) croak("invalid logfile path: must be a string");
+            src = SvPV_nomg(val, len);
             if ( memchr(src, '\0', len) ) /* the C path would end early */
                 croak("invalid logfile path: contains NUL");
             if (len >= sizeof(opt.filepath))
