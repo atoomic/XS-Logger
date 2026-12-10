@@ -52,4 +52,20 @@ foreach my $case (@cases) {
         '$0 with a newline: control characters escaped';
 }
 
+{
+    my %name = ( "\n" => '\n', "\r" => '\r' );
+    my $want = sub { my $c = shift; $name{$c} // ( $c eq "\t" || ( $c ge ' ' && $c ne "\x7f" && ( $c lt "\x80" || $c gt "\x9f" ) ) ? $c : sprintf '\x%02x', ord $c ) };
+    my $bytes = join '', map { chr } 1 .. 255;
+    $log->info( "<" . $bytes . ">" );
+    like get_logfile_last_line($logfile), qr{ <\Q@{[ join '', map { $want->(chr) } 1 .. 255 ]}\E>\n\z}, 'every byte value of a byte string escaped as documented';
+    my $c1 = join '', map { chr } 0x80 .. 0xa0;
+    utf8::upgrade($c1);
+    $log->info( "<" . $c1 . ">" );
+    like get_logfile_last_line($logfile), qr{ <\Q@{[ join( '', map { sprintf '\x%02x', $_ } 0x80 .. 0x9f ) . "\xc2\xa0" ]}\E>\n\z}, 'every C1 character of a UTF-8 string escaped';
+    $log->info( "\x01" x 100_000 );
+    is length( get_logfile_last_line($logfile) ) > 400_000, 1, 'a long run of control bytes is escaped whole';
+    $lines += 3;
+    is count_lines($logfile), $lines, 'each call wrote one line';
+}
+
 done_testing;

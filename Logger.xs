@@ -186,30 +186,38 @@ xlog_format_has_n(const char *pat, STRLEN len) {
    (U+0080-U+009F in valid UTF-8, bytes 0x80-0x9f otherwise) as \xNN; one trailing \n is dropped */
 static SV *
 xlog_escape(pTHX_ const char *msg, STRLEN len) {
-    SV *out = sv_2mortal( newSVpvs("") );
-    STRLEN i, start = 0;
+    static const char hex[] = "0123456789abcdef";
+    SV *out;
+    char *d;
+    STRLEN i;
     bool utf8;
 
     if ( len && msg[len - 1] == '\n' ) --len;
+    if ( len > ( (STRLEN) -1 - 1 ) / 4 ) croak("log message too long");
     utf8 = is_utf8_string( (const U8 *) msg, len );
+    out = sv_2mortal( newSV( 4 * len + 1 ) ); /* the worst case: every byte becomes \xNN */
+    d = SvPVX(out);
     for ( i = 0; i < len; ++i ) {
         unsigned char c = (unsigned char) msg[i];
-        STRLEN width = 1;
 
-        if ( utf8 && c == 0xc2 && i + 1 < len && (unsigned char) msg[i + 1] <= 0x9f ) {
-            c = (unsigned char) msg[i + 1]; /* a C1 character: C2 80 to C2 9F */
-            width = 2;
-        }
-        else if ( c == '\t' || ( c >= 0x20 && c != 0x7f && ( utf8 || c < 0x80 || c > 0x9f ) ) )
+        if ( utf8 && c == 0xc2 && i + 1 < len && (unsigned char) msg[i + 1] <= 0x9f )
+            c = (unsigned char) msg[++i]; /* a C1 character: C2 80 to C2 9F */
+        else if ( c == '\t' || ( c >= 0x20 && c != 0x7f && ( utf8 || c < 0x80 || c > 0x9f ) ) ) {
+            *d++ = (char) c;
             continue;
-        sv_catpvn( out, msg + start, i - start );
-        if ( c == '\n' )      sv_catpvs( out, "\\n" );
-        else if ( c == '\r' ) sv_catpvs( out, "\\r" );
-        else                  sv_catpvf( out, "\\x%02x", (unsigned int) c );
-        i += width - 1;
-        start = i + 1;
+        }
+        *d++ = '\\';
+        if ( c == '\n' )      *d++ = 'n';
+        else if ( c == '\r' ) *d++ = 'r';
+        else {
+            *d++ = 'x';
+            *d++ = hex[c >> 4];
+            *d++ = hex[c & 0xf];
+        }
     }
-    sv_catpvn( out, msg + start, len - start );
+    *d = '\0';
+    SvCUR_set( out, d - SvPVX(out) );
+    SvPOK_on(out);
     return out;
 }
 
