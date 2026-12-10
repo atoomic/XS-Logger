@@ -49,6 +49,47 @@ XS::Logger - basic logger using XS
 
 # Usage
 
+Every log method takes an optional message. A single argument is logged
+as it is, so a `%` in it is plain text. With more arguments the first one is a
+format, expanded with Perl's `sprintf` rules over the arguments that follow:
+keep that format a constant, never text built from external input. A `*`
+width or precision is taken from the arguments, so an argument can also make a
+line as long as it asks for.
+
+A format holding a `%n` conversion croaks, usually with
+`Invalid log format: %n is not supported`: logging never writes into an
+argument. A single argument is not a format, so a `%n` in it is
+logged as it is.
+
+# Control characters
+
+Each call writes exactly one line. Control characters in the message and in
+the program name (`$0`) are escaped before it is written: a newline becomes `\n`, a carriage return
+`\r`, and any other byte below `0x20` or `0x7f` becomes `\xNN` (for
+example `\x1b` for ESC). A C1 control becomes `\xNN` too: the characters
+U+0080 to U+009F when the text is valid UTF-8, the bytes `0x80` to `0x9f`
+otherwise. A tab is kept. One trailing newline in the message
+is dropped, since the logger ends the line itself. Text from outside the
+program therefore cannot forge log lines or send terminal escape sequences.
+
+# Log file
+
+The log file is opened in append mode. A path whose last component is a
+symbolic link is refused (the call croaks with `Failed to open file`), and a
+file the logger creates gets mode `0640` before the umask. A path holding a
+NUL byte croaks with `invalid logfile path: contains NUL`.
+
+# Objects
+
+A logger object owns a C structure and an open file handle. It cannot be
+serialised or deep-copied: `Storable`'s `freeze`, `nstore` and `dclone`
+croak with `XS::Logger objects cannot be serialised or cloned`. A new
+thread gets no usable copy of a logger: an `XS::Logger` object becomes an
+unblessed reference to `undef`, and one reblessed into another class croaks
+`not an XS::Logger object`. Create a logger inside the thread instead.
+A method called on anything that `new` did not build croaks with
+`not an XS::Logger object`.
+
 # Log Levels
 
 By default all logs message are displayed but you can limit the number of informations logged
