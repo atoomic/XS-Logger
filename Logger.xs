@@ -12,6 +12,10 @@
 #include <unistd.h>
 #include "logger.h"
 
+/* perl < 5.18 leaves only the private flags set after get magic and in a copy of a magical value */
+#define XLOG_IOK(sv) ( SvIOK(sv) || ( SvGMAGICAL(sv) && SvIOKp(sv) ) )
+#define XLOG_POK(sv) ( SvPOK(sv) || ( SvGMAGICAL(sv) && SvPOKp(sv) ) )
+
 #ifndef mg_findext /* perl < 5.14 */
 static MAGIC *
 xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
@@ -127,7 +131,7 @@ get_default_file_path() {
     char *path;
     SV   *sv = get_sv( "XS::Logger::PATH_FILE", 0 );
 
-    if ( sv && SvPOK(sv) ) {
+    if ( sv && XLOG_POK(sv) ) {
         STRLEN len;
         path = SvPV_nomg( sv, len ); /* fetched by the XSUB before its logger lookup */
         if ( memchr(path, '\0', len) ) /* the C path would end early */
@@ -339,22 +343,22 @@ CODE:
 
         sv_2mortal( SvREFCNT_inc_simple_NN( (SV *) opts ) ); /* a FETCH can drop the caller's hash */
         if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("color"))) ) {
-            if (!SvIOK(val)) croak("invalid color option value: should be a boolean 1/0");
+            if (!XLOG_IOK(val)) croak("invalid color option value: should be a boolean 1/0");
             opt.use_color = (bool) SvIV_nomg(val);
         }
         if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("level"))) ) {
-            if (!SvIOK(val)) croak("invalid log level: should be one integer");
+            if (!XLOG_IOK(val)) croak("invalid log level: should be one integer");
             opt.level = (logLevel) SvIV_nomg(val);
         }
         if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("quiet"))) ) {
-            if (!SvIOK(val)) croak("invalid quiet value: should be one integer 0 or 1");
+            if (!XLOG_IOK(val)) croak("invalid quiet value: should be one integer 0 or 1");
             opt.quiet = (logLevel) SvIV_nomg(val);
         }
         if ( (val = xlog_option(aTHX_ opts, STR_WITH_LEN("logfile"))) || (val = xlog_option(aTHX_ opts, STR_WITH_LEN("path"))) ) {
             STRLEN len;
             char *src;
 
-            if (!SvPOK(val)) croak("invalid logfile path: must be a string");
+            if (!XLOG_POK(val)) croak("invalid logfile path: must be a string");
             src = SvPV_nomg(val, len);
             if ( memchr(src, '\0', len) ) /* the C path would end early */
                 croak("invalid logfile path: contains NUL");
@@ -466,7 +470,7 @@ CODE:
                 SvREADONLY_on( copies[i - args_start_at] ); /* a %n the scan misses croaks in sv_vcatpvfn */
             }
             fmtsv = copies[0];
-            if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
+            if ( !SvPOKp(fmtsv) && !SvIOKp(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
                 croak("First argument must be a string.");
 
             if ( items == args_start_at + 1 ) { /* a single argument is the message itself */
@@ -585,7 +589,7 @@ CODE:
 {
     /* read the value (get magic included) before the logger: a FETCH can destroy it */
     SvGETMAGIC(value);
-    if ( !SvIOK(value) )
+    if ( !XLOG_IOK(value) )
         croak( ix == 2 ? "invalid quiet value: must be interger." : "invalid level: must be interger." );
     iv = SvIV_nomg(value);
     self = xlog_self(aTHX_ sv_self);
