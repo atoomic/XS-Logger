@@ -251,8 +251,8 @@ CODE:
             level = LOG_DISABLE;
      }
 
-     /* check if called as function or method call */
-     if ( items && SvROK(ST(0)) && SvOBJECT(SvRV(ST(0))) ) { /* check if self is an object */
+     /* a method call only when the first argument is an XS::Logger object */
+     if ( items && sv_isobject(ST(0)) && sv_derived_from(ST(0), "XS::Logger") ) {
         self = ST(0);
         args_start_at = 1;
         mylogger = INT2PTR(MyLogger*, SvIV(SvRV(self)));
@@ -274,7 +274,7 @@ CODE:
                 if ( !SvOK(ST(i)) )
                     croak( "Invalid element item %i - not an SV.", (int) i );
             }
-            if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) )
+            if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) && !sv_isobject(fmtsv) ) /* an object logs as its string form */
                 croak("First argument must be a string.");
 
             if ( items == args_start_at + 1 ) { /* a single argument is the message itself */
