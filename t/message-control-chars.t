@@ -30,6 +30,9 @@ my @cases = (
     [ 'one trailing newline',       sub { $log->info("end\n") },               'end' ],
     [ 'two trailing newlines',      sub { $log->info("end\n\n") },             'end\n' ],
     [ 'UTF-8 untouched',            sub { $log->info("caf\x{e9} \x{263a}") },  "caf\x{c3}\x{a9} \x{e2}\x{98}\x{ba}" ],
+    [ 'C1 character',               sub { $log->info("a\x{9b}2J \x{85}b \x{263a}") }, 'a\x9b2J \x85b ' . "\x{e2}\x{98}\x{ba}" ],
+    [ 'C1 byte, not UTF-8',         sub { $log->info("a\x9b2J \xe9") },           'a\x9b2J ' . "\xe9" ],
+    [ 'UTF-8 bytes kept',           sub { $log->info("\xe2\x82\xac \xc2\xa0") },   "\xe2\x82\xac \xc2\xa0" ],
     [ 'function mode',              sub { local $XS::Logger::PATH_FILE = $logfile; XS::Logger::warn("x\ny") }, 'x\ny' ],
 );
 

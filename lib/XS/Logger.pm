@@ -96,7 +96,9 @@ logged as it is.
 Each call writes exactly one line. Control characters in the message and in
 the program name (C<$0>) are escaped before it is written: a newline becomes C<\n>, a carriage return
 C<\r>, and any other byte below C<0x20> or C<0x7f> becomes C<\xNN> (for
-example C<\x1b> for ESC). A tab is kept. One trailing newline in the message
+example C<\x1b> for ESC). A C1 control becomes C<\xNN> too: the characters
+U+0080 to U+009F when the text is valid UTF-8, the bytes C<0x80> to C<0x9f>
+otherwise. A tab is kept. One trailing newline in the message
 is dropped, since the logger ends the line itself. Text from outside the
 program therefore cannot forge log lines or send terminal escape sequences.
 

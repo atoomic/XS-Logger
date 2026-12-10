@@ -143,22 +143,31 @@ xlog_format_has_n(const char *pat, STRLEN len) {
     return false;
 }
 
-/* the message as one log line: \n and \r escaped, other control bytes but \t as \xNN;
-   one trailing \n is dropped, the logger writes its own */
+/* the message as one log line: \n and \r escaped, other C0 controls but \t, DEL and C1 controls
+   (U+0080-U+009F in valid UTF-8, bytes 0x80-0x9f otherwise) as \xNN; one trailing \n is dropped */
 static SV *
 xlog_escape(pTHX_ const char *msg, STRLEN len) {
     SV *out = sv_2mortal( newSVpvs("") );
     STRLEN i, start = 0;
+    bool utf8;
 
     if ( len && msg[len - 1] == '\n' ) --len;
+    utf8 = is_utf8_string( (const U8 *) msg, len );
     for ( i = 0; i < len; ++i ) {
         unsigned char c = (unsigned char) msg[i];
+        STRLEN width = 1;
 
-        if ( c == '\t' || ( c >= 0x20 && c != 0x7f ) ) continue;
+        if ( utf8 && c == 0xc2 && i + 1 < len && (unsigned char) msg[i + 1] <= 0x9f ) {
+            c = (unsigned char) msg[i + 1]; /* a C1 character: C2 80 to C2 9F */
+            width = 2;
+        }
+        else if ( c == '\t' || ( c >= 0x20 && c != 0x7f && ( utf8 || c < 0x80 || c > 0x9f ) ) )
+            continue;
         sv_catpvn( out, msg + start, i - start );
         if ( c == '\n' )      sv_catpvs( out, "\\n" );
         else if ( c == '\r' ) sv_catpvs( out, "\\r" );
         else                  sv_catpvf( out, "\\x%02x", (unsigned int) c );
+        i += width - 1;
         start = i + 1;
     }
     sv_catpvn( out, msg + start, len - start );
