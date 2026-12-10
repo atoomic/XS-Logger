@@ -205,12 +205,13 @@ xlog_new(class, ...)
     char* class;
 PREINIT:
         MyLogger* mylogger;
+        MyLogger      opt; /* the options, checked before anything is allocated */
         HV*           opts = NULL;
         SV **svp;
         SV *obj;
 CODE:
 {
-    Newxz( mylogger, 1, MyLogger );
+    Zero( &opt, 1, MyLogger );
 
     if( items > 1 ) { /* could also probably use va_start, va_list, ... */
         SV *extra = (SV*) ST(1);
@@ -220,19 +221,19 @@ CODE:
     }
 
     /* default (non zero) values */
-    mylogger->use_color = true; /* maybe use a GV from the stash to set the default value */
+    opt.use_color = true; /* maybe use a GV from the stash to set the default value */
     if ( opts ) {
         if ( (svp = hv_fetchs(opts, "color", FALSE)) ) {
             if (!SvIOK(*svp)) croak("invalid color option value: should be a boolean 1/0");
-            mylogger->use_color = (bool) SvIV(*svp);
+            opt.use_color = (bool) SvIV(*svp);
         }
         if ( (svp = hv_fetchs(opts, "level", FALSE)) ) {
             if (!SvIOK(*svp)) croak("invalid log level: should be one integer");
-            mylogger->level = (logLevel) SvIV(*svp);
+            opt.level = (logLevel) SvIV(*svp);
         }
         if ( (svp = hv_fetchs(opts, "quiet", FALSE)) ) {
             if (!SvIOK(*svp)) croak("invalid quiet value: should be one integer 0 or 1");
-            mylogger->quiet = (logLevel) SvIV(*svp);
+            opt.quiet = (logLevel) SvIV(*svp);
         }
         if ( (svp = hv_fetchs(opts, "logfile", FALSE)) || (svp = hv_fetchs(opts, "path", FALSE)) ) {
             STRLEN len;
@@ -240,11 +241,15 @@ CODE:
 
             if (!SvPOK(*svp)) croak("invalid logfile path: must be a string");
             src = SvPV(*svp, len);
-            if (len >= sizeof(mylogger->filepath))
+            if (len >= sizeof(opt.filepath))
                 croak("file path too long max=256!");
-            strcpy(mylogger->filepath, src); /* do a copy to the object */
+            strcpy(opt.filepath, src); /* do a copy to the object */
         }
     }
+
+    /* every option is valid: a croak above leaks nothing */
+    Newx( mylogger, 1, MyLogger );
+    StructCopy( &opt, mylogger, MyLogger );
 
     /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
     obj = newSV(0);
