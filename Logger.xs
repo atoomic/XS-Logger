@@ -34,12 +34,18 @@ xlog_find_magic(pTHX_ SV *self) {
     return mg_findext( SvRV(self), PERL_MAGIC_ext, &xlog_vtbl );
 }
 
+/* the MyLogger* held by a referent built by new(), else croak */
+static MyLogger *
+xlog_logger(pTHX_ SV *obj) {
+    MAGIC *mg = obj ? mg_findext( obj, PERL_MAGIC_ext, &xlog_vtbl ) : NULL;
+    if ( !mg || !mg->mg_ptr ) croak("not an XS::Logger object");
+    return (MyLogger *) mg->mg_ptr;
+}
+
 /* the MyLogger* of a live object built by new(), else croak */
 static MyLogger *
 xlog_self(pTHX_ SV *self) {
-    MAGIC *mg = xlog_find_magic(aTHX_ self);
-    if ( !mg || !mg->mg_ptr ) croak("not an XS::Logger object");
-    return (MyLogger *) mg->mg_ptr;
+    return xlog_logger(aTHX_ SvROK(self) ? SvRV(self) : NULL);
 }
 
 char*
@@ -243,6 +249,7 @@ ALIAS:
 PREINIT:
         SV *ret;
         SV* self; /* optional */
+        SV* obj = NULL; /* the referent of self, held for the call */
 CODE:
 {
      logLevel level = LOG_DISABLE;
@@ -284,6 +291,8 @@ CODE:
         self = ST(0);
         args_start_at = 1;
         mylogger = xlog_self(aTHX_ self);
+        /* hold the object until the call ends: formatting can drop its last reference */
+        obj = sv_2mortal( SvREFCNT_inc_simple_NN( SvRV(self) ) );
         /* check the caller level */
         if ( level < mylogger->level )
             dolog = false;
@@ -318,6 +327,9 @@ CODE:
             }
         }
      }
+
+     if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
+        mylogger = xlog_logger(aTHX_ obj);
 
      if (dolog)
         do_log( mylogger, level, msg, len );
