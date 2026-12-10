@@ -41,4 +41,12 @@ foreach my $case (@cases) {
     like get_logfile_last_line($logfile), qr{ \Q$expect\E\n\z}, "$name: control characters escaped";
 }
 
+{
+    local $0 = "app\n[2026-01-01 00:00:00 +0000] ERROR 1 [forged] injected\e[2J";
+    $log->info("dollar0 test");
+    is count_lines($logfile), ++$lines, '$0 with a newline: one call writes one line';
+    like get_logfile_last_line($logfile), qr{ \[\Qapp\n[2026-01-01 00:00:00 +0000] ERROR 1 [forged] injected\x1b[2J\E\] dollar0 test\n\z},
+        '$0 with a newline: control characters escaped';
+}
+
 done_testing;

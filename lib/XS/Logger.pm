@@ -93,8 +93,8 @@ logged as it is.
 
 =head1 Control characters
 
-Each call writes exactly one line. Control characters in the message are
-escaped before it is written: a newline becomes C<\n>, a carriage return
+Each call writes exactly one line. Control characters in the message and in
+the program name (C<$0>) are escaped before it is written: a newline becomes C<\n>, a carriage return
 C<\r>, and any other byte below C<0x20> or C<0x7f> becomes C<\xNN> (for
 example C<\x1b> for ESC). A tab is kept. One trailing newline in the message
 is dropped, since the logger ends the line itself. Text from outside the

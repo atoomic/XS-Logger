@@ -437,7 +437,10 @@ CODE:
 
      /* $0 is read before the file is opened and locked: it can be any value */
      if ( dolog ) {
-        source = SvPV_nolen( sv_mortalcopy( get_sv("0", GV_ADD) ) );
+        STRLEN slen;
+        const char *s0 = SvPV_const( sv_mortalcopy( get_sv("0", GV_ADD) ), slen );
+
+        source = SvPV_nolen( xlog_escape(aTHX_ s0, slen) ); /* $0 is caller text too */
         msg = SvPV_const( xlog_escape(aTHX_ msg, len), len ); /* caller text cannot forge log lines */
      }
 
