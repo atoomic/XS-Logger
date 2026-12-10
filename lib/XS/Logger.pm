@@ -83,7 +83,9 @@ XS::Logger provides a light and friendly logger for your application.
 Every log method takes an optional message. A single argument is logged
 as it is, so a C<%> in it is plain text. With more arguments the first one is a
 format, expanded with Perl's C<sprintf> rules over the arguments that follow:
-keep that format a constant, never text built from external input.
+keep that format a constant, never text built from external input. A C<*>
+width or precision is taken from the arguments, so an argument can also make a
+line as long as it asks for.
 
 A format holding a C<%n> conversion croaks, usually with
 C<Invalid log format: %n is not supported>: logging never writes into an
