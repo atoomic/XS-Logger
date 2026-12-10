@@ -57,9 +57,12 @@ get_default_file_path() {
     char *path;
     SV   *sv = get_sv( "XS::Logger::PATH_FILE", 0 );
 
-    if ( sv && SvPOK(sv) )
-        path = SvPV_nolen( sv );
-    else
+    if ( sv && SvPOK(sv) ) {
+        STRLEN len;
+        path = SvPV( sv, len );
+        if ( memchr(path, '\0', len) ) /* the C path would end early */
+            croak("invalid logfile path: contains NUL");
+    } else
         path = (char *) DEFAULT_LOG_FILE; /* fallback to default path */
 
     return path;
@@ -241,6 +244,8 @@ CODE:
 
             if (!SvPOK(*svp)) croak("invalid logfile path: must be a string");
             src = SvPV(*svp, len);
+            if ( memchr(src, '\0', len) ) /* the C path would end early */
+                croak("invalid logfile path: contains NUL");
             if (len >= sizeof(opt.filepath))
                 croak("file path too long max=256!");
             strcpy(opt.filepath, src); /* do a copy to the object */
