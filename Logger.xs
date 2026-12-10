@@ -494,15 +494,15 @@ CODE:
         const char *s0;
         SV *tmp; /* SvPV* macros take a plain variable: before perl 5.38 they evaluate it more than once */
 
-        tmp = sv_mortalcopy( get_sv("0", GV_ADD) );
-        s0 = SvPV_const( tmp, slen );
-
-        xlog_fetch_path_file(aTHX);
-
-        tmp = xlog_escape(aTHX_ s0, slen); /* $0 is caller text too */
-        source = SvPV_nolen( tmp );
+        /* each borrowed buffer is escaped into a mortal before the next Perl code (FETCH, overload) runs */
         tmp = xlog_escape(aTHX_ msg, len); /* caller text cannot forge log lines */
         msg = SvPV_const( tmp, len );
+        tmp = sv_mortalcopy( get_sv("0", GV_ADD) );
+        s0 = SvPV_const( tmp, slen );
+        tmp = xlog_escape(aTHX_ s0, slen); /* $0 is caller text too */
+        source = SvPV_nolen( tmp );
+
+        xlog_fetch_path_file(aTHX);
      }
 
      if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
