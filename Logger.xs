@@ -35,7 +35,7 @@ _file_path_for_logger(MyLogger *self) {
 
 /* c internal functions */
 void
-do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
+do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
     FILE *fhandle = NULL;
     char *path = NULL;
     SV *sv = NULL;
@@ -88,9 +88,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
     }
 
     if ( fhandle ) {
-        va_list args;
         int abs_gmtoff = lt.tm_gmtoff >= 0 ? lt.tm_gmtoff : -1 * lt.tm_gmtoff;
-        if (num_args) va_start(args, num_args);
 
         ACQUIRE_LOCK_ONCE(fhandle);
 
@@ -127,22 +125,13 @@ do_log(MyLogger *mylogger, logLevel level, const char *fmt, int num_args, ...) {
             /* with the pid ? */
             /* fprintf( fhandle, " [%u %s] ", (unsigned int) pid, str_dollar_0 ); */
         }
-        {
-            int len = 0;
-
-            //PerlIO_printf( PerlIO_stderr(), "# num_args %d\n", num_args );
-            if ( fmt && (len=strlen(fmt)) ) {
-                if (num_args == 0)  /* no need to use sprintf when not needed */
-                    M_FPUTS( fmt, fhandle )
-                else
-                    M_VFPRINTF( fhandle, fmt, args )
-            }
-            // only add "\n" if missing from fmt
-            if ( !len || fmt[len-1] != '\n')
-                M_FPUTS( "\n", fhandle );
-        }
+        /* the message is already formatted: write its bytes as they are */
+        if ( len )
+            M_FWRITE( msg, len, fhandle )
+        // only add "\n" if missing from msg
+        if ( !len || msg[len-1] != '\n')
+            M_FPUTS( "\n", fhandle );
         if (has_logger_object) fflush(fhandle); /* otherwise we are going to close the ffhandle just after */
-        if (num_args) va_end(args);
     }
 
     RELEASE_LOCK(fhandle); /* only release if acquired before */
@@ -233,8 +222,8 @@ CODE:
      MyLogger* mylogger = NULL; /* can be null when not called on an object */
      int args_start_at = 0;
      bool should_die = false;
-     const char *fmt;
-     MultiValue targs[10] = {0}; /* no need to malloc limited to 10 */
+     const char *msg = EMPTY_STR;
+     STRLEN len = 0;
 
      switch (ix) {
          case 1: /* info */
@@ -272,118 +261,43 @@ CODE:
             dolog = false;
      }
 
-     if (dolog) {
-        SV **list;
-        if ( items < (1 + args_start_at) ) {
-            fmt = EMPTY_STR;
-            do_log( mylogger, level, fmt, 0 ); /* do a simple call */
-        } else if ( items <= ( 11 + args_start_at ) ) { /* set a cap on the maximum of item we can use: 10 arguments + 1 format + 1 for self */
-            IV i;
-            I32 nitems = items - args_start_at; /* for self */
-
-            //Newx(list, nitems, SV*);
-            for ( i = args_start_at ; i < items ; ++i ) {
-                SV *sv = ST(i);
-                if ( !SvOK(sv) )
-                    croak( "Invalid element item %i - not an SV.", (int) i );
-                else {
-                    /* do a switch on the type */
-                    if ( i == args_start_at ) { /* the first entry shoulkd be the format */
-                        if ( !SvPOK(sv) ) { /* maybe upgrade to a PV */
-                            if ( SvIOK(sv) )
-                                 SvUPGRADE(sv, SVt_PVIV);
-                            else
-                                croak("First argument must be a string.");
-                        }
-                        fmt = SvPV_nolen( sv );
-                    } else {
-                        int ix = i - 1 - args_start_at;
-
-                        if ( SvIOK(sv) ) { /* SvTYPE(sv) == SVt_IV */
-                            targs[ix].ival = SvIV(sv);
-                        } else if ( SvNOK(sv) ) { // not working for now
-                            //PerlIO_printf( PerlIO_stderr(), "# SV SV %f\n", 1.345 );
-                            //PerlIO_printf( PerlIO_stderr(), "# SV SV %f\n", SvNV(sv) );
-                            targs[ix].fval = SvNV(sv);
-                        } else {
-                            targs[ix].sval = SvPV_nolen(sv);
-                        }
-                    }
-                }
-            }
-            /* not really necessary but probaby better for performance */
-            switch ( nitems ) {
-                case 1:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0]
-                );
-                break;
-                case 2:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1]
-                );
-                break;
-                case 3:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2]
-                );
-                break;
-                case 4:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3]
-                );
-                break;
-                case 5:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4]
-                );
-                break;
-                case 6:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5]
-                );
-                break;
-                case 7:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6]
-                );
-                break;
-                case 8:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7]
-                );
-                break;
-                case 9:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8]
-                );
-                break;
-                case 10:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8], targs[9]
-                );
-                break;
-                default:
-                do_log( mylogger, level, fmt, nitems,
-                        targs[0], targs[1], targs[2], targs[3], targs[4],
-                        targs[5], targs[6], targs[7], targs[8], targs[9]
-                );
-            }
-        } else {
+     /* build the message once, when it is logged or carried by the croak below */
+     if ( dolog || should_die ) {
+        if ( items > ( 11 + args_start_at ) ) /* a cap of 10 arguments + 1 format + 1 for self */
             croak("Too many args to the caller (max=10).");
+
+        if ( items > args_start_at ) {
+            IV i;
+            SV *fmtsv = ST(args_start_at);
+
+            for ( i = args_start_at ; i < items ; ++i ) {
+                if ( !SvOK(ST(i)) )
+                    croak( "Invalid element item %i - not an SV.", (int) i );
+            }
+            if ( !SvPOK(fmtsv) && !SvIOK(fmtsv) )
+                croak("First argument must be a string.");
+
+            if ( items == args_start_at + 1 ) { /* a single argument is the message itself */
+                msg = SvPV_const( fmtsv, len );
+            } else { /* a format plus arguments: Perl's sprintf over the SVs */
+                STRLEN patlen;
+                const char *pat = SvPV_const( fmtsv, patlen );
+                SV *out = sv_2mortal( newSVpvs("") );
+
+                if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
+                sv_vcatpvfn( out, pat, patlen, NULL, &ST(args_start_at + 1), items - args_start_at - 1, NULL );
+                msg = SvPV_const( out, len );
+            }
         }
-     } /* end of dolog */
+     }
+
+     if (dolog)
+        do_log( mylogger, level, msg, len );
 
      if ( should_die ) /* maybe fatal needs to exit */ {
-         /* FIXME: right now only using the fmt without the args */
         /* exit level [panic] [pid=6904] (This is a message) */
         croak( "exit level [%s] [pid=%d] (%s)\n", LOG_LEVEL_NAMES_lc[level], getpid(),
-            fmt
+            msg
         );
      }
 

@@ -72,6 +72,11 @@ XS::Logger provides a light and friendly logger for your application.
 
 =head1 Usage
 
+Every log method takes an optional message. A single argument is logged
+as it is, so a C<%> in it is plain text. With more arguments the first one is a
+format, expanded with Perl's C<sprintf> rules over the arguments that follow:
+keep that format a constant, never text built from external input.
+
 
 =head1 Log Levels
 
