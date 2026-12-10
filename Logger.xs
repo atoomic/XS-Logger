@@ -476,6 +476,10 @@ CODE:
                 STRLEN patlen;
                 const char *pat = SvPV_const( fmtsv, patlen );
                 SV *out = sv_2mortal( newSVpvs("") );
+                /* the pattern bytes may be lent by another SV that an argument's overload can rewrite */
+                SV *patcopy = sv_2mortal( newSVpvn(pat, patlen) );
+
+                pat = SvPVX_const( patcopy );
 
                 if ( xlog_format_has_n( pat, patlen ) )
                     croak("Invalid log format: %%n is not supported");
