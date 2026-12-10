@@ -6,7 +6,7 @@
 * a format holding a %n conversion croaks
 * die, panic and fatal keep NUL bytes and UTF-8 text in their croak message
 * tied and magical arguments, new() options and setter values are read once
-* logger objects cannot be serialised or cloned (Storable, threads)
+* logger objects cannot be serialised (Storable); a thread's copy of a logger croaks on use
 * a method called on anything new() did not build croaks
 * a logger and its file handle are freed with the object, also when it was reblessed
 * the log file is opened without following a symlink, created with mode 0640

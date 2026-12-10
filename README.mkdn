@@ -84,9 +84,8 @@ NUL byte croaks with `invalid logfile path: contains NUL`.
 A logger object owns a C structure and an open file handle. It cannot be
 serialised or deep-copied: `Storable`'s `freeze`, `nstore` and `dclone`
 croak with `XS::Logger objects cannot be serialised or cloned`. A new
-thread gets no usable copy of a logger: an `XS::Logger` object becomes an
-unblessed reference to `undef`, and one reblessed into another class croaks
-`not an XS::Logger object`. Create a logger inside the thread instead.
+thread gets no usable copy of a logger: a method called on the thread's copy
+croaks `not an XS::Logger object`. Create a logger inside the thread instead.
 A method called on anything that `new` did not build croaks with
 `not an XS::Logger object`.
 

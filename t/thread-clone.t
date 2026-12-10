@@ -27,7 +27,8 @@ sub run_child {
 
 my @cases = (
     [ 'XS::Logger class', '' ],
-    [ 'reblessed into a class without CLONE_SKIP', q{bless $l, 'Other';} ],
+    [ 'reblessed into another class', q{bless $l, 'Other';} ],
+    [ 'referent assigned a glob', q{$$l = *STDOUT;} ],
 );
 
 foreach my $case (@cases) {

@@ -64,7 +64,7 @@ SKIP: {
         use threads;
         my $l = XS::Logger->new({ path => $f, quiet => 1 });
         $l->info("parent");
-        my $seen = threads->create(sub { ref($l) eq 'SCALAR' && !defined $$l ? "no logger" : "a logger" })->join;
+        my $seen = threads->create(sub { eval { $l->get_level; 1 } ? "a logger" : "no logger" })->join;
         $l->info("parent again");
         undef $l;
         print "thread saw $seen\n";
