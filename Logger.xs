@@ -484,12 +484,18 @@ CODE:
      /* $0 and $XS::Logger::PATH_FILE are read before the logger lookup and the file lock */
      if ( dolog ) {
         STRLEN slen;
-        const char *s0 = SvPV_const( sv_mortalcopy( get_sv("0", GV_ADD) ), slen );
+        const char *s0;
+        SV *tmp; /* SvPV* macros take a plain variable: before perl 5.38 they evaluate it more than once */
+
+        tmp = sv_mortalcopy( get_sv("0", GV_ADD) );
+        s0 = SvPV_const( tmp, slen );
 
         xlog_fetch_path_file(aTHX);
 
-        source = SvPV_nolen( xlog_escape(aTHX_ s0, slen) ); /* $0 is caller text too */
-        msg = SvPV_const( xlog_escape(aTHX_ msg, len), len ); /* caller text cannot forge log lines */
+        tmp = xlog_escape(aTHX_ s0, slen); /* $0 is caller text too */
+        source = SvPV_nolen( tmp );
+        tmp = xlog_escape(aTHX_ msg, len); /* caller text cannot forge log lines */
+        msg = SvPV_const( tmp, len );
      }
 
      if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
