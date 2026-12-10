@@ -103,6 +103,13 @@ xlog_self(pTHX_ SV *self) {
     return xlog_logger(aTHX_ SvROK(self) ? SvRV(self) : NULL);
 }
 
+/* run get magic on $XS::Logger::PATH_FILE: a FETCH runs here, before any logger lookup */
+static void
+xlog_fetch_path_file(pTHX) {
+    SV *sv = get_sv( "XS::Logger::PATH_FILE", 0 );
+    if ( sv ) SvGETMAGIC(sv);
+}
+
 char*
 get_default_file_path() {
     char *path;
@@ -110,7 +117,7 @@ get_default_file_path() {
 
     if ( sv && SvPOK(sv) ) {
         STRLEN len;
-        path = SvPV( sv, len );
+        path = SvPV_nomg( sv, len ); /* fetched by the XSUB before its logger lookup */
         if ( memchr(path, '\0', len) ) /* the C path would end early */
             croak("invalid logfile path: contains NUL");
     } else
@@ -460,10 +467,12 @@ CODE:
         }
      }
 
-     /* $0 is read before the file is opened and locked: it can be any value */
+     /* $0 and $XS::Logger::PATH_FILE are read before the logger lookup and the file lock */
      if ( dolog ) {
         STRLEN slen;
         const char *s0 = SvPV_const( sv_mortalcopy( get_sv("0", GV_ADD) ), slen );
+
+        xlog_fetch_path_file(aTHX);
 
         source = SvPV_nolen( xlog_escape(aTHX_ s0, slen) ); /* $0 is caller text too */
         msg = SvPV_const( xlog_escape(aTHX_ msg, len), len ); /* caller text cannot forge log lines */
@@ -500,6 +509,8 @@ PREINIT:
     char *fp;
 CODE:
 {   /* some getters: mainly used for test for now to access internals */
+    if ( ix == 5 )
+        xlog_fetch_path_file(aTHX);
     self = xlog_self(aTHX_ sv_self);
 
     switch (ix) {
