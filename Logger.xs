@@ -535,17 +535,21 @@ ALIAS:
      XS::Logger::set_quiet             = 2
 PREINIT:
     MyLogger* self;
+    IV iv;
 CODE:
 {
+    /* read the value (get magic included) before the logger: a FETCH can destroy it */
+    SvGETMAGIC(value);
+    if ( !SvIOK(value) )
+        croak( ix == 2 ? "invalid quiet value: must be interger." : "invalid level: must be interger." );
+    iv = SvIV_nomg(value);
     self = xlog_self(aTHX_ sv_self);
     switch (ix) {
         case 1:
-            if ( !SvIOK(value) ) croak("invalid level: must be interger.");
-             self->level = SvIV(value);
+             self->level = iv;
         break;
         case 2:
-            if ( !SvIOK(value) ) croak("invalid quiet value: must be interger.");
-             self->quiet = SvIV(value);
+             self->quiet = iv;
         break;
         default:
              croak("undefined setter");
