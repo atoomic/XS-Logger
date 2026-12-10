@@ -60,8 +60,20 @@ xlog_mg_local(pTHX_ SV *nsv, MAGIC *mg) {
     return 0;
 }
 
+/* a new thread's copy holds no logger: CLONE_SKIP is per class, a reblessed object escapes it */
+#ifdef USE_ITHREADS
+static int
+xlog_mg_dup(pTHX_ MAGIC *mg, CLONE_PARAMS *param) {
+    PERL_UNUSED_ARG(param);
+    mg->mg_ptr = NULL;
+    return 0;
+}
+#else
+#  define xlog_mg_dup NULL
+#endif
+
 /* identifies the magic that carries a MyLogger* on the object's referent */
-static MGVTBL xlog_vtbl = { NULL, NULL, NULL, NULL, xlog_mg_free, NULL, NULL, xlog_mg_local };
+static MGVTBL xlog_vtbl = { NULL, NULL, NULL, NULL, xlog_mg_free, NULL, xlog_mg_dup, xlog_mg_local };
 
 /* the logger magic on a referent, or NULL: a type below SVt_PVMG has no magic slot to read */
 static MAGIC *
@@ -330,7 +342,7 @@ CODE:
 
     /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
     obj = newSV(0);
-    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 )->mg_flags |= MGf_LOCAL;
+    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 )->mg_flags |= MGf_LOCAL | MGf_DUP;
     RETVAL = sv_bless( newRV_noinc(obj), gv_stashpv(class, GV_ADD) );
 }
 OUTPUT:
