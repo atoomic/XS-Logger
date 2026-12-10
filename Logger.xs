@@ -69,6 +69,20 @@ _file_path_for_logger(MyLogger *self) {
 		return get_default_file_path();
 }
 
+/* true when a format holds a %n conversion (it would write into an argument) */
+static bool
+xlog_format_has_n(const char *pat, STRLEN len) {
+    const char *p = pat, *end = pat + len;
+
+    while ( (p = (const char *) memchr(p, '%', end - p)) ) {
+        /* skip index, flags, vector flag, width, precision and size */
+        for ( ++p; p < end && *p && strchr("0123456789$-+ #*.vhlqLVjzt", *p); ++p ) ;
+        if ( p == end ) break;
+        if ( *p++ == 'n' ) return true;
+    }
+    return false;
+}
+
 /* c internal functions */
 void
 do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
@@ -322,6 +336,9 @@ CODE:
                 SV *fmtcopy = sv_mortalcopy( fmtsv );
                 const char *pat = SvPV_const( fmtcopy, patlen );
                 SV *out = sv_2mortal( newSVpvs("") );
+
+                if ( xlog_format_has_n( pat, patlen ) )
+                    croak("Invalid log format: %%n is not supported");
 
                 if ( DO_UTF8(fmtcopy) ) SvUTF8_on(out);
                 sv_vcatpvfn( out, pat, patlen, NULL, &ST(args_start_at + 1), items - args_start_at - 1, NULL );

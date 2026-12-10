@@ -85,6 +85,11 @@ as it is, so a C<%> in it is plain text. With more arguments the first one is a
 format, expanded with Perl's C<sprintf> rules over the arguments that follow:
 keep that format a constant, never text built from external input.
 
+A format holding a C<%n> conversion croaks with
+C<Invalid log format: %n is not supported>: logging never writes into the
+caller's variables. A single argument is not a format, so a C<%n> in it is
+logged as it is.
+
 
 =head1 Objects
 
