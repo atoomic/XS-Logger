@@ -38,7 +38,6 @@ typedef struct {
 	logLevel level; /* only display what is after the log level (included) */
 } MyLogger;
 
-typedef MyLogger * XS__Logger;
 
 /* function prototypes */
 char* get_default_file_path();

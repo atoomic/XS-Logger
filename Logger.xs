@@ -12,6 +12,36 @@
 #include <unistd.h>
 #include "logger.h"
 
+#ifndef mg_findext /* perl < 5.14 */
+static MAGIC *
+xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
+    MAGIC *mg;
+    if (SvTYPE(sv) >= SVt_PVMG)
+        for (mg = SvMAGIC(sv); mg; mg = mg->mg_moremagic)
+            if (mg->mg_type == type && mg->mg_virtual == vtbl) return mg;
+    return NULL;
+}
+#  define mg_findext(sv, type, vtbl) xlog_mg_findext(sv, type, vtbl)
+#endif
+
+/* identifies the magic that carries a MyLogger* on the object's referent */
+static MGVTBL xlog_vtbl = { 0 };
+
+/* the magic holding the MyLogger* of an object, or NULL for anything else */
+static MAGIC *
+xlog_find_magic(pTHX_ SV *self) {
+    if ( !self || !SvROK(self) ) return NULL;
+    return mg_findext( SvRV(self), PERL_MAGIC_ext, &xlog_vtbl );
+}
+
+/* the MyLogger* of a live object built by new(), else croak */
+static MyLogger *
+xlog_self(pTHX_ SV *self) {
+    MAGIC *mg = xlog_find_magic(aTHX_ self);
+    if ( !mg || !mg->mg_ptr ) croak("not an XS::Logger object");
+    return (MyLogger *) mg->mg_ptr;
+}
+
 char*
 get_default_file_path() {
     char *path;
@@ -146,24 +176,17 @@ do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
 MODULE = XS__Logger    PACKAGE = XS::Logger PREFIX = xlog_
 PROTOTYPES: ENABLE
 
-TYPEMAP: <<HERE
-
-MyLogger*  T_PTROBJ
-XS::Logger T_PTROBJ
-
-HERE
-
-XS::Logger
+SV*
 xlog_new(class, ...)
     char* class;
 PREINIT:
         MyLogger* mylogger;
         HV*           opts = NULL;
         SV **svp;
+        SV *obj;
 CODE:
 {
     Newxz( mylogger, 1, MyLogger );
-    RETVAL = mylogger;
 
     if( items > 1 ) { /* could also probably use va_start, va_list, ... */
         SV *extra = (SV*) ST(1);
@@ -198,6 +221,11 @@ CODE:
             strcpy(mylogger->filepath, src); /* do a copy to the object */
         }
     }
+
+    /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
+    obj = newSV(0);
+    sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 );
+    RETVAL = sv_bless( newRV_noinc(obj), gv_stashpv(class, GV_ADD) );
 }
 OUTPUT:
     RETVAL
@@ -255,7 +283,7 @@ CODE:
      if ( items && sv_isobject(ST(0)) && sv_derived_from(ST(0), "XS::Logger") ) {
         self = ST(0);
         args_start_at = 1;
-        mylogger = INT2PTR(MyLogger*, SvIV(SvRV(self)));
+        mylogger = xlog_self(aTHX_ self);
         /* check the caller level */
         if ( level < mylogger->level )
             dolog = false;
@@ -306,8 +334,8 @@ CODE:
 }
 
 SV*
-xlog_getters(self)
-    XS::Logger self;
+xlog_getters(sv_self)
+    SV* sv_self;
 ALIAS:
      XS::Logger::get_pid               = 1
      XS::Logger::use_color             = 2
@@ -316,10 +344,11 @@ ALIAS:
      XS::Logger::get_file_path         = 5
      XS::Logger::logfile               = 5
 PREINIT:
-    MyLogger* mylogger;
+    MyLogger* self;
     char *fp;
 CODE:
 {   /* some getters: mainly used for test for now to access internals */
+    self = xlog_self(aTHX_ sv_self);
 
     switch (ix) {
         case 1:
@@ -346,17 +375,17 @@ OUTPUT:
     RETVAL
 
 void
-xlog_setters(self, value)
-    XS::Logger self;
+xlog_setters(sv_self, value)
+    SV* sv_self;
     SV* value;
 ALIAS:
      XS::Logger::set_level             = 1
      XS::Logger::set_quiet             = 2
 PREINIT:
-    MyLogger* mylogger;
+    MyLogger* self;
 CODE:
-{   /* improve protection on self/logger here */
- 
+{
+    self = xlog_self(aTHX_ sv_self);
     switch (ix) {
         case 1:
             if ( !SvIOK(value) ) croak("invalid level: must be interger.");
@@ -373,30 +402,23 @@ CODE:
      XSRETURN_EMPTY;
 }
 
-void xlog_DESTROY(self)
-    XS::Logger self;
+void
+xlog_DESTROY(self)
+    SV* self;
 PREINIT:
-        I32* temp;
-PPCODE:
+    MAGIC *mg;
+CODE:
 {
-        temp = PL_markstack_ptr++;
+    /* free the logger once: a second DESTROY or a forged object is a no-op */
+    mg = xlog_find_magic(aTHX_ self);
+    if ( mg && mg->mg_ptr ) {
+        MyLogger *mylogger = (MyLogger *) mg->mg_ptr;
 
-        if ( self ) {
-            /* close the file fhandle on destroy if exists */
-            if ( self->fhandle )
-                fclose( self->fhandle );
-            /* free the logger... maybe more to clear from struct */
-            Safefree(self);
-        }
-
-        if (PL_markstack_ptr != temp) {
-            /* truly void, because dXSARGS not invoked */
-            PL_markstack_ptr = temp;
-            XSRETURN_EMPTY;
-            /* return empty stack */
-        }  /* must have used dXSARGS; list context implied */
-
-        return;  /* assume stack size is correct */
+        if ( mylogger->fhandle )
+            fclose( mylogger->fhandle );
+        Safefree( mylogger );
+        mg->mg_ptr = NULL;
+    }
 }
 
 BOOT:
