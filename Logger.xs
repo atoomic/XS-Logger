@@ -486,6 +486,9 @@ CODE:
 
                 if ( DO_UTF8(fmtsv) ) SvUTF8_on(out);
                 sv_vcatpvfn( out, pat, patlen, NULL, &copies[1], items - args_start_at - 1, NULL );
+                for ( i = 1; i < items - args_start_at; ++i ) /* an overload cleared READONLY: a %n may have run */
+                    if ( !SvREADONLY(copies[i]) )
+                        croak("Invalid log format: %%n is not supported");
                 msgsv = out;
                 msg = SvPV_const( out, len );
             }

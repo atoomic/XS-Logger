@@ -53,6 +53,20 @@ v=7 w=9
     ok !-e $logfile, "'$fmt' with arguments: nothing logged";
 }
 
+# an argument's overload makes its own copy writable, and the scan misses the %n: the call still croaks
+{
+    my $logfile = $tmp->dirname . '/writable.log';
+    my ( $status, $out ) = run_perl( q{use strict; use warnings; no warnings; use XS::Logger;
+        package Ov { use overload '""' => sub { Internals::SvREADONLY($_[0], 0); $main::cp = \$_[0]; "obj" }, fallback => 1; }
+        package main;
+        $XS::Logger::PATH_FILE = $ARGV[0];
+        eval { XS::Logger::info('%1$s %l-%1$n', bless({}, 'Ov')); 1 } and print "logged\n";
+        print "err=$@";}, $logfile );
+    is $status, 0, 'copy made writable by its overload: child exits cleanly' or diag $out;
+    like $out, qr{\Aerr=Invalid log format: %n is not supported at }, 'copy made writable by its overload: croaks';
+    ok !-e $logfile, 'copy made writable by its overload: nothing logged';
+}
+
 {
     my $logfile = $tmp->dirname . '/ok.log';
     my ( $status, $out ) = run_perl( q{use strict; use warnings; use XS::Logger;
