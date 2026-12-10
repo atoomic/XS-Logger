@@ -31,17 +31,24 @@ xlog_mg_findext(const SV *sv, int type, const MGVTBL *vtbl) {
 /* identifies the magic that carries a MyLogger* on the object's referent */
 static MGVTBL xlog_vtbl = { 0 };
 
+/* the logger magic on a referent, or NULL: a type below SVt_PVMG has no magic slot to read */
+static MAGIC *
+xlog_obj_magic(pTHX_ SV *obj) {
+    if ( !obj || SvTYPE(obj) < SVt_PVMG ) return NULL;
+    return mg_findext( obj, PERL_MAGIC_ext, &xlog_vtbl );
+}
+
 /* the magic holding the MyLogger* of an object, or NULL for anything else */
 static MAGIC *
 xlog_find_magic(pTHX_ SV *self) {
     if ( !self || !SvROK(self) ) return NULL;
-    return mg_findext( SvRV(self), PERL_MAGIC_ext, &xlog_vtbl );
+    return xlog_obj_magic( aTHX_ SvRV(self) );
 }
 
 /* the MyLogger* held by a referent built by new(), else croak */
 static MyLogger *
 xlog_logger(pTHX_ SV *obj) {
-    MAGIC *mg = obj ? mg_findext( obj, PERL_MAGIC_ext, &xlog_vtbl ) : NULL;
+    MAGIC *mg = xlog_obj_magic( aTHX_ obj );
     if ( !mg || !mg->mg_ptr ) croak("not an XS::Logger object");
     return (MyLogger *) mg->mg_ptr;
 }
