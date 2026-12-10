@@ -110,7 +110,7 @@ xlog_format_has_n(const char *pat, STRLEN len) {
 
 /* c internal functions */
 void
-do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
+do_log(MyLogger *mylogger, logLevel level, const char *source, const char *msg, STRLEN len) {
     FILE *fhandle = NULL;
     char *path = NULL;
     SV *sv = NULL;
@@ -185,21 +185,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
                  LOG_LEVEL_NAMES[level]
             );
         }
-        {
-            SV *const dollar_0 = get_sv("0",GV_ADDWARN); /* $0 - application name */
-            char *str_dollar_0;
-
-            if ( !SvPOK(dollar_0) ) { /* probably a better helper to simply get the PV at all cost */
-                if ( SvIOK(dollar_0) )
-                    SvUPGRADE(dollar_0, SVt_PVIV);
-                else
-                    croak("dollar_0 is not a string?!");
-            }
-            str_dollar_0 = SvPV_nolen( dollar_0 );
-            M_FPRINTF( fhandle, " %d [%s] ", (int) pid, str_dollar_0 ); /* print the source */
-            /* with the pid ? */
-            /* fprintf( fhandle, " [%u %s] ", (unsigned int) pid, str_dollar_0 ); */
-        }
+        M_FPRINTF( fhandle, " %d [%s] ", (int) pid, source ); /* pid and application name */
         /* the message is already formatted: write its bytes as they are */
         if ( len )
             M_FWRITE( msg, len, fhandle )
@@ -306,6 +292,7 @@ CODE:
      const char *msg = EMPTY_STR;
      STRLEN len = 0;
      SV *msgsv = &PL_sv_no; /* the message as an SV, for the die/fatal croak */
+     const char *source = EMPTY_STR; /* $0, the application name */
 
      switch (ix) {
          case 1: /* info */
@@ -392,11 +379,15 @@ CODE:
         }
      }
 
+     /* $0 is read before the file is opened and locked: it can be any value */
+     if ( dolog )
+        source = SvPV_nolen( sv_mortalcopy( get_sv("0", GV_ADD) ) );
+
      if ( obj ) /* formatting can run DESTROY on the logger: look it up again */
         mylogger = xlog_logger(aTHX_ obj);
 
      if (dolog)
-        do_log( mylogger, level, msg, len );
+        do_log( mylogger, level, source, msg, len );
 
      if ( should_die ) /* maybe fatal needs to exit */ {
         /* exit level [panic] [pid=6904] (This is a message): an SV keeps NUL bytes and UTF-8 */
