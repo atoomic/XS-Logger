@@ -76,6 +76,24 @@ _file_path_for_logger(MyLogger *self) {
 		return get_default_file_path();
 }
 
+#ifndef O_CLOEXEC
+#  define O_CLOEXEC 0
+#endif
+#ifndef O_NOFOLLOW
+#  define O_NOFOLLOW 0
+#endif
+
+/* open a log file to append: a symlink is refused, a new file gets 0640 before the umask */
+static FILE *
+xlog_open(const char *path) {
+    FILE *fhandle;
+    int fd = open( path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0640 );
+
+    if ( fd < 0 ) return NULL;
+    if ( (fhandle = fdopen(fd, "a")) == NULL ) close(fd);
+    return fhandle;
+}
+
 /* true when a format holds a %n conversion (it would write into an argument) */
 static bool
 xlog_format_has_n(const char *pat, STRLEN len) {
@@ -123,7 +141,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
             mylogger->fhandle = NULL;
         }
         if ( ! mylogger->fhandle ) {
-            if ( (fhandle = fopen( path, "a" )) == NULL ) /* open in append mode */
+            if ( (fhandle = xlog_open( path )) == NULL ) /* open in append mode */
                 croak("Failed to open file \"%s\"", path);
             mylogger->fhandle = fhandle; /* save the fhandle for future reuse */
             mylogger->pid = pid; /* store the pid which open the file */
@@ -137,7 +155,7 @@ do_log(MyLogger *mylogger, logLevel level, const char *msg, STRLEN len) {
         path = get_default_file_path();
         has_logger_object = false;
 
-        if ( (fhandle = fopen( path, "a" )) == NULL ) /* open in append mode */
+        if ( (fhandle = xlog_open( path )) == NULL ) /* open in append mode */
             croak("Failed to open file \"%s\"", path);
 
         ACQUIRE_LOCK_ONCE(fhandle); /* get a lock before moving to the end */

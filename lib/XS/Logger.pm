@@ -91,6 +91,13 @@ caller's variables. A single argument is not a format, so a C<%n> in it is
 logged as it is.
 
 
+=head1 Log file
+
+The log file is opened in append mode. A path whose last component is a
+symbolic link is refused (the call croaks with C<Failed to open file>), and a
+file the logger creates gets mode C<0640> before the umask. A path holding a
+NUL byte croaks with C<invalid logfile path: contains NUL>.
+
 =head1 Objects
 
 A logger object owns a C structure and an open file handle. It cannot be
