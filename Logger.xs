@@ -308,14 +308,21 @@ PROTOTYPES: ENABLE
 
 SV*
 xlog_new(class, ...)
-    char* class;
+    SV* class;
 PREINIT:
         MyLogger* mylogger;
         MyLogger      opt; /* the options, checked before anything is allocated */
         HV*           opts = NULL;
         SV *obj;
+        SV *classname;
+        const char *cpv;
+        STRLEN clen;
 CODE:
 {
+    /* a private copy of the class name, taken before any option FETCH can change the caller's */
+    cpv = SvPV_const( class, clen );
+    classname = sv_2mortal( newSVpvn(cpv, clen) );
+    if ( SvUTF8(class) ) SvUTF8_on(classname);
     Zero( &opt, 1, MyLogger );
 
     if( items > 1 ) { /* could also probably use va_start, va_list, ... */
@@ -364,7 +371,7 @@ CODE:
     /* the pointer lives in magic on the referent: Perl code cannot forge or copy it */
     obj = newSV(0);
     sv_magicext( obj, NULL, PERL_MAGIC_ext, &xlog_vtbl, (const char *) mylogger, 0 )->mg_flags |= MGf_LOCAL | MGf_DUP;
-    RETVAL = sv_bless( newRV_noinc(obj), gv_stashpv(class, GV_ADD) );
+    RETVAL = sv_bless( newRV_noinc(obj), gv_stashsv(classname, GV_ADD) );
 }
 OUTPUT:
     RETVAL
