@@ -1,5 +1,7 @@
 {{$NEXT}}
 
+0.006     2026-12-09 21:00:08-07:00 America/Denver
+
 * fix memory safety issues in message formatting and object handling
 * a single argument is logged as it is: a % in it is plain text
 * a format with arguments is expanded with Perl's sprintf rules
